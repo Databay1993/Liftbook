@@ -654,6 +654,20 @@ export async function initDb() {
       );
     }
   });
+
+  // The dynamic version of the Copenhagen plank: same position, but the
+  // bottom leg is raised and lowered, so it counts reps where the plank
+  // counts seconds. Paired as its variant, which reaches all three plans the
+  // plank appears in at once.
+  await runOnce(db, 'copenhagen-adduction-1', async () => {
+    await db.runAsync(
+      `INSERT OR IGNORE INTO exercises (name, is_custom, muscle_group, tracking_type, has_sides)
+       VALUES ('Copenhagen Adduction', 0, 'core,adductors', 'bodyweight', 1)`,
+    );
+    // Deliberately the same groups as the plank, so the two count as tiring
+    // each other in the comparison rather than reading as unrelated work
+    await setExerciseAlternative('Copenhagen Plank', 'Copenhagen Adduction');
+  });
 }
 
 // ── Exercises ──────────────────────────────────────────────────
