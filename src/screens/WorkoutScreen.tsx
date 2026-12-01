@@ -57,6 +57,8 @@ interface WExercise {
   extraFields: ExtraField[];
   /** How the machine is set up, and anything else worth remembering. */
   notes: string;
+  /** The variant this slot can be switched to, when the plan offers a choice. */
+  alternative: string | null;
   /** Cards start folded so a long workout stays scannable. */
   collapsed: boolean;
 }
@@ -173,6 +175,7 @@ export default function WorkoutScreen({ navigation }: any) {
           hasSides: info?.hasSides ?? ex.hasSides ?? false,
           extraFields: info?.extraFields ?? ex.extraFields ?? [],
           notes: info?.notes ?? ex.notes ?? '',
+          alternative: info?.alternative ?? ex.alternative ?? null,
           // Only where nothing is logged yet — coming back to a workout must
           // never overwrite sets already entered
           sets: ex.sets.length === 0 && last
@@ -241,11 +244,63 @@ export default function WorkoutScreen({ navigation }: any) {
       restTime: info?.restTime ?? null, showRestPicker: false, hasSides,
       extraFields: info?.extraFields ?? [],
       notes: info?.notes ?? '',
+      alternative: info?.alternative ?? null,
       collapsed: false,   // just added means about to be logged
     };
     setExercises(prev => [...prev, newEx]);
     closeSheet();
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 300);
+  }
+
+  /**
+   * Swaps a card to the other variant of the same slot — pull-ups for the lat
+   * pulldown, the overhead extension for the pushdown.
+   *
+   * Refused once anything is entered: the two are different exercises with
+   * their own history, so carrying the numbers across would file today's sets
+   * under a lift that was not done.
+   */
+  async function switchVariant(exName: string) {
+    const ex = exercises.find(e => e.name === exName);
+    if (!ex?.alternative) return;
+    const target = ex.alternative;
+    if (exercises.some(e => e.name === target)) { showToast(t('alreadyAdded')); return; }
+    if (ex.sets.some(set => set.reps || set.weight || set.isDone)) {
+      showToast(t('switchBlocked'));
+      return;
+    }
+
+    const info = allExercises.find(e => e.name === target);
+    const last = await getLastSessionForExercise(target);
+    setLastSessions(prev => ({ ...prev, [target]: last }));
+
+    const [sets, compositions, rule] = await Promise.all([
+      getExerciseSets(target), getWorkoutCompositions(target), loadSetRule(),
+    ]);
+    setContexts(prev => ({
+      ...prev,
+      [target]: analyzeContexts(
+        buildE1RMSeries(sets, rule), compositions, target, info?.muscleGroup ?? null,
+      ),
+    }));
+
+    setExercises(prev => prev.map(e => e.name !== exName ? e : {
+      ...e,
+      name: target,
+      trackingType: (info?.trackingType ?? 'weight_reps') as TrackingType,
+      hasSides: info?.hasSides ?? false,
+      restTime: info?.restTime ?? null,
+      extraFields: info?.extraFields ?? [],
+      notes: info?.notes ?? '',
+      alternative: info?.alternative ?? exName,
+      sets: last
+        ? last.sets.map(set => ({
+            reps: set.reps, weight: set.weight, isDone: false,
+            side: set.side as 'left' | 'right' | undefined,
+            extras: {},
+          }))
+        : [],
+    }));
   }
 
   function updateExtra(exName: string, idx: number, fieldId: string, value: string) {
@@ -787,6 +842,25 @@ export default function WorkoutScreen({ navigation }: any) {
                         onPress={() => openNotes(ex.name)}
                       >
                         <Text style={[styles.sideToggleTxt, !!ex.notes && styles.sideToggleTxtActive]}>📝</Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+
+                  {/* Two variants of one slot — the plan leaves the choice open */}
+                  {!disabled && !folded && !!ex.alternative && (
+                    <View style={styles.variantRow}>
+                      <View style={[styles.variantBtn, styles.variantBtnActive]}>
+                        <Text style={[styles.variantTxt, styles.variantTxtActive]} numberOfLines={1}>
+                          {exerciseLabel(ex.name, t)}
+                        </Text>
+                      </View>
+                      <TouchableOpacity
+                        style={styles.variantBtn}
+                        onPress={() => switchVariant(ex.name)}
+                      >
+                        <Text style={styles.variantTxt} numberOfLines={1}>
+                          ⇄ {exerciseLabel(ex.alternative, t)}
+                        </Text>
                       </TouchableOpacity>
                     </View>
                   )}
@@ -1476,6 +1550,15 @@ function makeStyles(c: Colors) {
       borderRadius: 10, padding: 12, marginBottom: 12,
     },
     planNoteTxt: { fontSize: 13, color: c.text, lineHeight: 20 },
+    variantRow: { flexDirection: 'row', gap: 6, marginTop: 8 },
+    variantBtn: {
+      flex: 1, paddingVertical: 7, paddingHorizontal: 10, borderRadius: 16,
+      borderWidth: 1, borderColor: c.border, backgroundColor: c.surface2,
+      alignItems: 'center',
+    },
+    variantBtnActive: { borderColor: c.accent, backgroundColor: c.accentBg },
+    variantTxt: { fontSize: 12, color: c.muted },
+    variantTxtActive: { color: c.accent, fontWeight: '700' },
     noteBox: {
       backgroundColor: c.surface2, borderWidth: 1, borderColor: c.border,
       borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, marginTop: 8,

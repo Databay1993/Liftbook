@@ -77,6 +77,7 @@ export default {
   lastSession: '⏱ Última vez',
   cancelWorkout: '¿Cancelar entrenamiento?',
   alreadyAdded: 'Ya agregado',
+  switchBlocked: 'Borra primero las series anotadas',
   chooseExercise: 'Elige ejercicio',
   search: 'Buscar...',
   createExercise: '+ Crear «{{name}}»',

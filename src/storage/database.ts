@@ -187,6 +187,13 @@ export async function initDb() {
     await db.execAsync(`ALTER TABLE sets ADD COLUMN exercise_order INTEGER DEFAULT NULL;`);
   } catch { /* column already exists */ }
 
+  // Migration: the exercise this one is swapped with when a plan offers a
+  // choice — pull-ups instead of a lat pulldown, and so on. Stored on both
+  // entries so the switch works whichever one the plan happens to list.
+  try {
+    await db.execAsync(`ALTER TABLE exercises ADD COLUMN alternative TEXT DEFAULT NULL;`);
+  } catch { /* column already exists */ }
+
   // Migration: a free-text note per plan — set and rep prescriptions, which
   // belong to the plan rather than to any exercise on its own
   try {
@@ -624,13 +631,36 @@ export async function initDb() {
       'Kurzhantel-Curl einarmig', 'Bizepscurl einarmig',
     );
   });
+
+  // Two slots in Workout 1 are a choice rather than a fixed exercise. Pairing
+  // them lets the workout card switch between the two, instead of the plan
+  // carrying one of them and a note about the other.
+  await runOnce(db, 'variant-pairs-1', async () => {
+    await setExerciseAlternative('Lat Pulldown', 'Pull-Up');
+    await setExerciseAlternative('Tricep Pushdown', 'Trizeps Overhead-Extension');
+
+    // The notes told the user to remember the swap; the card does it now
+    const notes: [string, string][] = [
+      ['3× 6–10 · oder Klimmzug', '3× 6–10'],
+      ['3× 10–12 · im Wochenwechsel mit Overhead-Extension', '3× 10–12 · im Wochenwechsel'],
+    ];
+    for (const [from, to] of notes) {
+      await db.runAsync(
+        'UPDATE exercises SET notes = ? WHERE notes = ?', to, from,
+      );
+      await db.runAsync(
+        `UPDATE templates SET notes = REPLACE(notes, ?, ?) WHERE notes IS NOT NULL`,
+        from, to,
+      );
+    }
+  });
 }
 
 // ── Exercises ──────────────────────────────────────────────────
 
-export async function getAllExercises(): Promise<{ id: number; name: string; isCustom: boolean; trackingType: string; restTime: number | null; hasSides: boolean; muscleGroup: string | null; extraFields: ExtraField[]; notes: string }[]> {
+export async function getAllExercises(): Promise<{ id: number; name: string; isCustom: boolean; trackingType: string; restTime: number | null; hasSides: boolean; muscleGroup: string | null; extraFields: ExtraField[]; notes: string; alternative: string | null }[]> {
   const db = await getDb();
-  const rows = await db.getAllAsync<{ id: number; name: string; is_custom: number; tracking_type: string; rest_time: number | null; has_sides: number; muscle_group: string | null; extra_fields: string | null; notes: string | null }>(
+  const rows = await db.getAllAsync<{ id: number; name: string; is_custom: number; tracking_type: string; rest_time: number | null; has_sides: number; muscle_group: string | null; extra_fields: string | null; notes: string | null; alternative: string | null }>(
     'SELECT * FROM exercises ORDER BY is_custom ASC, name ASC'
   );
   return rows.map(r => ({
@@ -643,7 +673,29 @@ export async function getAllExercises(): Promise<{ id: number; name: string; isC
     muscleGroup: r.muscle_group ?? null,
     extraFields: parseExtraFields(r.extra_fields),
     notes: r.notes ?? '',
+    alternative: r.alternative ?? null,
   }));
+}
+
+/**
+ * Pairs two exercises as variants of the same slot in a plan, in both
+ * directions — the switch has to work from whichever one is on the card.
+ * Passing null for `other` breaks the pair.
+ */
+export async function setExerciseAlternative(name: string, other: string | null): Promise<void> {
+  const db = await getDb();
+  const previous = await db.getFirstAsync<{ alternative: string | null }>(
+    'SELECT alternative FROM exercises WHERE name = ?', name,
+  );
+  if (previous?.alternative) {
+    await db.runAsync(
+      'UPDATE exercises SET alternative = NULL WHERE name = ?', previous.alternative,
+    );
+  }
+  await db.runAsync('UPDATE exercises SET alternative = ? WHERE name = ?', other, name);
+  if (other) {
+    await db.runAsync('UPDATE exercises SET alternative = ? WHERE name = ?', name, other);
+  }
 }
 
 /**

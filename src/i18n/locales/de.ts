@@ -37,6 +37,7 @@ export default {
   lastSession: '⏱ Letztes Mal',
   cancelWorkout: 'Workout wirklich abbrechen?',
   alreadyAdded: 'Bereits hinzugefügt',
+  switchBlocked: 'Erst die eingetragenen Sätze löschen',
   chooseExercise: 'Übung wählen',
   search: 'Suchen...',
   createExercise: '+ „{{name}}" neu anlegen',

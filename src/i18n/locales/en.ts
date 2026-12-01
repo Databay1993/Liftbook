@@ -37,6 +37,7 @@ export default {
   lastSession: '⏱ Last time',
   cancelWorkout: 'Cancel workout?',
   alreadyAdded: 'Already added',
+  switchBlocked: 'Clear the logged sets first',
   chooseExercise: 'Choose Exercise',
   search: 'Search...',
   createExercise: '+ Create “{{name}}”',
