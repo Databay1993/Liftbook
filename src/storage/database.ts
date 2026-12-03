@@ -668,6 +668,120 @@ export async function initDb() {
     // each other in the comparison rather than reading as unrelated work
     await setExerciseAlternative('Copenhagen Plank', 'Copenhagen Adduction');
   });
+
+  // Two calisthenics sessions, spelled out by the user down to rest times and
+  // progressions. Each line below is one exercise: how it is measured, which
+  // muscles it tires, how long the rest is, the note that carries its sets,
+  // superset letter and next progression step, and the no-equipment exercise
+  // it can be switched to while travelling.
+  await runOnce(db, 'calisthenics-workouts-1', async () => {
+    type Line = {
+      name: string; tracking: string; sides: number; groups: string;
+      rest: number | null; note: string | null; travel: string | null;
+    };
+
+    const upper: Line[] = [
+      { name: 'Scapula Pull-up', tracking: 'bodyweight', sides: 0, groups: 'back', rest: null, note: 'Warm-up · 2×10', travel: null },
+      { name: 'Scapula Push-up', tracking: 'bodyweight', sides: 0, groups: 'chest', rest: null, note: 'Warm-up · 2×10', travel: null },
+      { name: 'Dead Hang', tracking: 'time', sides: 0, groups: 'back', rest: null, note: 'Warm-up · 2×30 Sek.', travel: null },
+      { name: 'Weighted Pull-up', tracking: 'weight_reps', sides: 0, groups: 'back,biceps', rest: 90, note: 'Supersatz A1 · 4×5–6 · +5–10 kg\nNächste Stufe: +2,5 kg bei 4×6', travel: 'Archer Pull-up' },
+      { name: 'Dips', tracking: 'bodyweight', sides: 0, groups: 'chest,triceps', rest: 90, note: 'Supersatz A2 · Barren · 4×6–10 · Körpergewicht\nNächste Stufe: Ring Dips oder +Gewicht bei 4×10', travel: 'Stuhl-Dips' },
+      { name: 'Ring Row', tracking: 'bodyweight', sides: 0, groups: 'back,biceps', rest: 90, note: 'Supersatz B1 · Füße erhöht · 3×8–12\nNächste Stufe: Tuck Front Lever Row', travel: 'Tisch-Row' },
+      { name: 'Pseudo-Planche Push-up', tracking: 'bodyweight', sides: 0, groups: 'chest,shoulders,triceps', rest: 90, note: 'Supersatz B2 · 3×8–12\nNächste Stufe: Ring Push-up / Archer Push-up\nReise: gleich', travel: null },
+      { name: 'Pike Push-up', tracking: 'bodyweight', sides: 0, groups: 'shoulders,triceps', rest: 90, note: 'C · Füße erhöht · 3×6–10\nNächste Stufe: Wand-Handstand-Push-up', travel: null },
+      { name: 'Explosive Pull-up', tracking: 'bodyweight', sides: 0, groups: 'back,biceps', rest: 90, note: 'Muscle-up-Vorbereitung · 4×3–5 · Brust zur Stange\nNächste Stufe: Negative Muscle-ups 3×3', travel: null },
+      { name: 'Straight Bar Dips', tracking: 'bodyweight', sides: 0, groups: 'chest,triceps', rest: 90, note: 'Muscle-up-Vorbereitung · 3×6–8\nNächste Stufe: Negative Muscle-ups 3×3', travel: null },
+      { name: 'Beinheben hängend', tracking: 'bodyweight', sides: 0, groups: 'core', rest: 60, note: 'Core · 3×8–12', travel: 'Lying Leg Raises' },
+      { name: 'Hollow Body Hold', tracking: 'time', sides: 0, groups: 'core', rest: 60, note: 'Core · 3×20–40 Sek.', travel: null },
+      { name: 'Tuck L-Sit', tracking: 'time', sides: 0, groups: 'core', rest: 60, note: 'Core · 3×10–20 Sek.', travel: 'L-Sit auf zwei Stühlen' },
+    ];
+    const legs: Line[] = [
+      { name: 'Glute Bridge', tracking: 'bodyweight', sides: 0, groups: 'glutes', rest: null, note: 'Warm-up · 2×15', travel: null },
+      { name: 'Cossack Squat', tracking: 'bodyweight', sides: 1, groups: 'quads,glutes,adductors', rest: null, note: 'Warm-up · 2×6 pro Seite', travel: null },
+      { name: 'Squat Jump', tracking: 'bodyweight', sides: 0, groups: 'quads,glutes', rest: null, note: 'Warm-up · 2×5 locker', travel: null },
+      { name: 'Broad Jump', tracking: 'bodyweight', sides: 0, groups: 'quads,glutes', rest: 120, note: 'Power · 4×3 · maximale Weite, sauber landen\nNächste Stufe: Box Jump / Depth Jump', travel: null },
+      { name: 'Pistol Squat', tracking: 'bodyweight', sides: 1, groups: 'quads,glutes', rest: 120, note: 'Supersatz A1 · 4×5–8 pro Bein\nEinstieg: auf Box/Bank\nNächste Stufe: frei, dann mit Gewicht\nReise: gleich', travel: null },
+      { name: 'Nordic Curl', tracking: 'bodyweight', sides: 0, groups: 'hamstrings', rest: 120, note: 'Supersatz A2 · 4×4–6\nNächste Stufe: Hände später abfangen, dann voller Nordic', travel: 'Sliding Leg Curl' },
+      { name: 'Bulgarian Split Squat', tracking: 'weight_reps', sides: 1, groups: 'quads,glutes', rest: 90, note: 'Supersatz B1 · volle Tiefe · 3×8–12 pro Bein · 3 Sek. runter\nNächste Stufe: +Rucksack/Kurzhanteln', travel: null },
+      { name: 'Single-Leg Hip Thrust', tracking: 'bodyweight', sides: 1, groups: 'glutes', rest: 90, note: 'Supersatz B2 · 3×10–15 pro Bein\nNächste Stufe: 2 Sek. Pause oben', travel: null },
+      { name: 'Shrimp Squat', tracking: 'bodyweight', sides: 1, groups: 'quads,glutes', rest: 90, note: 'Supersatz C1 · 3×5–8 pro Bein\nEinstieg: Hand am Rahmen\nNächste Stufe: hinteres Knie nicht absetzen', travel: null },
+      { name: 'Copenhagen Plank', tracking: 'time', sides: 1, groups: 'core,adductors', rest: 90, note: null, travel: null },
+      { name: 'Einbeiniges Wadenheben', tracking: 'bodyweight', sides: 1, groups: 'calves', rest: null, note: 'Finisher · an der Stufe · 3×12–15 pro Bein', travel: null },
+      { name: 'Wall Sit', tracking: 'time', sides: 0, groups: 'quads', rest: null, note: 'Finisher · 1× maximal', travel: null },
+    ];
+    // The travel swaps need to exist as exercises before anything pairs to them
+    const travel: { name: string; tracking: string; sides: number; groups: string }[] = [
+      { name: 'Archer Pull-up', tracking: 'bodyweight', sides: 0, groups: 'back,biceps' },
+      { name: 'Stuhl-Dips', tracking: 'bodyweight', sides: 0, groups: 'chest,triceps' },
+      { name: 'Tisch-Row', tracking: 'bodyweight', sides: 0, groups: 'back,biceps' },
+      { name: 'Lying Leg Raises', tracking: 'bodyweight', sides: 0, groups: 'core' },
+      { name: 'L-Sit auf zwei Stühlen', tracking: 'time', sides: 0, groups: 'core' },
+      { name: 'Sliding Leg Curl', tracking: 'bodyweight', sides: 0, groups: 'hamstrings' },
+    ];
+
+    for (const ex of [...travel, ...upper, ...legs]) {
+      await db.runAsync(
+        `INSERT OR IGNORE INTO exercises (name, is_custom, muscle_group, tracking_type, has_sides)
+         VALUES (?, 0, ?, ?, ?)`,
+        ex.name, ex.groups, ex.tracking, ex.sides,
+      );
+    }
+
+    for (const ex of [...upper, ...legs]) {
+      // Never overwrite what is already there: three of these exercises
+      // predate this plan and carry the user's own settings and history
+      if (ex.note !== null) {
+        await db.runAsync(
+          'UPDATE exercises SET notes = ? WHERE name = ? AND notes IS NULL', ex.note, ex.name,
+        );
+      }
+      if (ex.rest !== null) {
+        await db.runAsync(
+          'UPDATE exercises SET rest_time = ? WHERE name = ? AND rest_time IS NULL',
+          ex.rest, ex.name,
+        );
+      }
+      // INSERT OR IGNORE leaves an existing exercise untouched, so a plan
+      // counting per leg has to say so separately. Only ever switched on:
+      // the plan knows the exercise is one-sided, never that it is not.
+      if (ex.sides === 1) {
+        await db.runAsync('UPDATE exercises SET has_sides = 1 WHERE name = ?', ex.name);
+      }
+      if (ex.travel) {
+        const current = await db.getFirstAsync<{ alternative: string | null }>(
+          'SELECT alternative FROM exercises WHERE name = ?', ex.name,
+        );
+        // A pairing already made — the Copenhagen plank's — outranks this one
+        if (!current?.alternative) await setExerciseAlternative(ex.name, ex.travel);
+      }
+    }
+
+    const plans: [string, Line[], string][] = [
+      ['Calisthenics Oberkörper', upper,
+       'Warm-up: Scapula Pull-up 2×10 · Scapula Push-up 2×10 · Dead Hang 2×30 Sek.\n'
+       + 'Supersatz A (90 Sek. nach dem Paar): Weighted Pull-up 4×5–6 · Dips 4×6–10\n'
+       + 'Supersatz B (90 Sek.): Ring Row 3×8–12 · Pseudo-Planche Push-up 3×8–12\n'
+       + 'C (90 Sek.): Pike Push-up 3×6–10\n'
+       + 'Muscle-up-Vorbereitung: Explosive Pull-up 4×3–5 · Straight Bar Dips 3×6–8\n'
+       + 'Core (60 Sek.): Beinheben hängend 3×8–12 · Hollow Body Hold 3×20–40 Sek. · Tuck L-Sit 3×10–20 Sek.\n'
+       + '\nSchafft man alle Sätze sauber am oberen Ende der Spanne, in der nächsten Einheit eine Stufe hoch.'],
+      ['Calisthenics Beine', legs,
+       'Warm-up: Glute Bridge 2×15 · Cossack Squat 2×6 pro Seite · Squat Jump 2×5 locker\n'
+       + 'Power (2 Min.): Broad Jump 4×3 maximale Weite\n'
+       + 'Supersatz A (2 Min. nach dem Paar): Pistol Squat 4×5–8 pro Bein · Nordic Curl 4×4–6\n'
+       + 'Supersatz B (90 Sek.): Bulgarian Split Squat 3×8–12 pro Bein · Single-Leg Hip Thrust 3×10–15 pro Bein\n'
+       + 'Supersatz C (60–90 Sek.): Shrimp Squat 3×5–8 pro Bein · Copenhagen Plank 3×20–30 Sek. pro Seite\n'
+       + 'Finisher: Einbeiniges Wadenheben 3×12–15 pro Bein · Wall Sit 1× maximal\n'
+       + '\nSchafft man alle Sätze sauber am oberen Ende der Spanne, in der nächsten Einheit eine Stufe hoch.'],
+    ];
+
+    for (const [title, lines, note] of plans) {
+      const exists = await db.getFirstAsync<{ id: number }>(
+        'SELECT id FROM templates WHERE name = ?', title,
+      );
+      if (!exists) await createTemplate(title, lines.map(l => l.name), note);
+    }
+  });
 }
 
 // ── Exercises ──────────────────────────────────────────────────
