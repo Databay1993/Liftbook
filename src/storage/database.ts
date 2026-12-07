@@ -782,6 +782,70 @@ export async function initDb() {
       if (!exists) await createTemplate(title, lines.map(l => l.name), note);
     }
   });
+
+  // Three more entries for the leg session: the two hip machines, and a
+  // deadlift whose one-legged version is its variant.
+  await runOnce(db, 'legs-machines-deadlift-1', async () => {
+    await db.runAsync(
+      `INSERT OR IGNORE INTO exercises (name, is_custom, muscle_group, tracking_type, has_sides)
+       VALUES ('Einbeiniges Kreuzheben', 0, 'hamstrings,glutes', 'weight_reps', 1)`,
+    );
+    const current = await db.getFirstAsync<{ alternative: string | null }>(
+      "SELECT alternative FROM exercises WHERE name = 'Deadlift'",
+    );
+    if (!current?.alternative) {
+      await setExerciseAlternative('Deadlift', 'Einbeiniges Kreuzheben');
+    }
+
+    const plan = await db.getFirstAsync<{ id: number }>(
+      "SELECT id FROM templates WHERE name = 'Calisthenics Beine'",
+    );
+    if (!plan) return;
+
+    const rows = await db.getAllAsync<{ exercise_name: string }>(
+      'SELECT exercise_name FROM template_exercises WHERE template_id = ? ORDER BY sort_order ASC',
+      plan.id,
+    );
+    const order = rows.map(r => r.exercise_name);
+
+    /**
+     * Places an exercise straight after the one it belongs with, rather than
+     * at the end — the plan is read top to bottom while training. Falls back
+     * to the end if the anchor is gone, so a reordered plan still works.
+     */
+    const insertAfter = (anchorName: string, ...names: string[]) => {
+      const fresh = names.filter(n => !order.includes(n));
+      if (fresh.length === 0) return;
+      const at = order.indexOf(anchorName);
+      order.splice(at === -1 ? order.length : at + 1, 0, ...fresh);
+    };
+    insertAfter('Broad Jump', 'Deadlift');
+    insertAfter('Copenhagen Plank', 'Adduktorenmaschine', 'Abduktorenmaschine');
+
+    if (order.length !== rows.length) {
+      await db.runAsync('DELETE FROM template_exercises WHERE template_id = ?', plan.id);
+      for (let i = 0; i < order.length; i++) {
+        await db.runAsync(
+          'INSERT INTO template_exercises (template_id, exercise_name, sort_order) VALUES (?, ?, ?)',
+          plan.id, order[i], i,
+        );
+      }
+    }
+
+    // The plan's note is free text; a replace that finds nothing is a no-op,
+    // which is what should happen once the user has rewritten it themselves
+    for (const [from, to] of [
+      ['Power (2 Min.): Broad Jump 4×3 maximale Weite',
+       'Power (2 Min.): Broad Jump 4×3 maximale Weite\nKreuzheben: einbeinig oder zweibeinig — Umschalter auf der Karte'],
+      ['Finisher: Einbeiniges Wadenheben',
+       'Maschinen: Adduktorenmaschine · Abduktorenmaschine\nFinisher: Einbeiniges Wadenheben'],
+    ]) {
+      await db.runAsync(
+        "UPDATE templates SET notes = REPLACE(notes, ?, ?) WHERE id = ? AND notes IS NOT NULL",
+        from, to, plan.id,
+      );
+    }
+  });
 }
 
 // ── Exercises ──────────────────────────────────────────────────
