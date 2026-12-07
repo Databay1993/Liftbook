@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, FlatList,
   StyleSheet, Modal, Keyboard, PanResponder, Animated, KeyboardAvoidingView, Platform,
+  ScrollView,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
@@ -196,6 +197,20 @@ export default function TemplateEditorScreen({ visible, onClose, onSaved, templa
           </TouchableOpacity>
         </View>
 
+        {/*
+          Scrollable from here down: with a plan note and a dozen exercises
+          the page is taller than the screen. Scrolling is switched off while
+          a row is being dragged, so the two gestures never compete — which is
+          why this was a plain View before the note field existed.
+        */}
+        <ScrollView
+          style={styles.body}
+          contentContainerStyle={styles.bodyContent}
+          scrollEnabled={dragIndex === -1}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          automaticallyAdjustKeyboardInsets
+        >
         {/* Plan name */}
         <View style={styles.nameSection}>
           <TextInput
@@ -289,6 +304,7 @@ export default function TemplateEditorScreen({ visible, onClose, onSaved, templa
             <Text style={styles.addBtnTxt}>+ {t('addExercise')}</Text>
           </TouchableOpacity>
         </View>
+        </ScrollView>
 
         {errorMsg && <Toast message={errorMsg} />}
       </KeyboardAvoidingView>
@@ -370,6 +386,8 @@ export default function TemplateEditorScreen({ visible, onClose, onSaved, templa
 function makeStyles(c: Colors) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: c.bg },
+    body: { flex: 1 },
+    bodyContent: { paddingBottom: 48 },
 
     header: {
       flexDirection: 'row',

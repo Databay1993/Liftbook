@@ -923,6 +923,63 @@ export async function initDb() {
       plan.id,
     );
   });
+
+  // The machines and the two deadlifts were meant for the user's own leg
+  // day, not the calisthenics programme they landed in. Moved across: taken
+  // out of the plan they do not belong to, appended to the one they do.
+  await runOnce(db, 'legs-additions-to-own-plan-1', async () => {
+    const single = await db.getFirstAsync<{ name: string }>(
+      `SELECT name FROM exercises WHERE name IN ('Kreuzheben Einbeinig', 'Einbeiniges Kreuzheben')
+       ORDER BY name = 'Kreuzheben Einbeinig' DESC LIMIT 1`,
+    );
+    const moved = ['Deadlift', 'Adduktorenmaschine', 'Abduktorenmaschine']
+      .concat(single ? [single.name] : []);
+
+    const planId = async (name: string) =>
+      (await db.getFirstAsync<{ id: number }>(
+        'SELECT id FROM templates WHERE name = ?', name,
+      ))?.id ?? null;
+
+    /** Rewrites a plan's exercises from a list, numbering them from zero. */
+    const writeOrder = async (id: number, order: string[]) => {
+      await db.runAsync('DELETE FROM template_exercises WHERE template_id = ?', id);
+      for (let i = 0; i < order.length; i++) {
+        await db.runAsync(
+          'INSERT INTO template_exercises (template_id, exercise_name, sort_order) VALUES (?, ?, ?)',
+          id, order[i], i,
+        );
+      }
+    };
+    const exercisesOf = async (id: number) => (await db.getAllAsync<{ exercise_name: string }>(
+      'SELECT exercise_name FROM template_exercises WHERE template_id = ? ORDER BY sort_order ASC', id,
+    )).map(r => r.exercise_name);
+
+    const calisthenics = await planId('Calisthenics Beine');
+    if (calisthenics !== null) {
+      const kept = (await exercisesOf(calisthenics)).filter(n => !moved.includes(n));
+      await writeOrder(calisthenics, kept);
+      // Undo the lines added to its note; a replace that finds nothing is a
+      // no-op, which is right once the user has rewritten the note themselves
+      for (const line of [
+        `Kreuzheben: 2 Sätze · ${single?.name ?? ''}: 2 Sätze pro Bein\n`,
+        'Kreuzheben: einbeinig oder zweibeinig — Umschalter auf der Karte\n',
+        'Maschinen: Adduktorenmaschine · Abduktorenmaschine\n',
+      ]) {
+        await db.runAsync(
+          'UPDATE templates SET notes = REPLACE(notes, ?, ?) WHERE id = ? AND notes IS NOT NULL',
+          line, '', calisthenics,
+        );
+      }
+    }
+
+    // The user's own leg day. Appended rather than slotted in: its order is
+    // theirs, and nothing here knows where they would want these.
+    const own = await planId('Beine');
+    if (own === null) return;
+    const order = await exercisesOf(own);
+    const missing = moved.filter(n => !order.includes(n));
+    if (missing.length > 0) await writeOrder(own, [...order, ...missing]);
+  });
 }
 
 // ── Exercises ──────────────────────────────────────────────────
