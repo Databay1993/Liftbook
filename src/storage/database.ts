@@ -980,6 +980,41 @@ export async function initDb() {
     const missing = moved.filter(n => !order.includes(n));
     if (missing.length > 0) await writeOrder(own, [...order, ...missing]);
   });
+
+  // Alternating split squats and walking lunges on the user's leg day: one
+  // slot with a switch, the way the lat pulldown and pull-ups work, rather
+  // than two entries of which one is always left empty.
+  await runOnce(db, 'split-squat-lunge-1', async () => {
+    const split = 'Bulgarian Split Squat';
+    await db.runAsync(
+      `INSERT OR IGNORE INTO exercises (name, is_custom, muscle_group, tracking_type, has_sides)
+       VALUES ('Walking Lunge', 0, 'quads,glutes', 'weight_reps', 1)`,
+    );
+
+    const current = await db.getFirstAsync<{ alternative: string | null }>(
+      'SELECT alternative FROM exercises WHERE name = ?', split,
+    );
+    if (!current?.alternative) await setExerciseAlternative(split, 'Walking Lunge');
+
+    // The switch only shows on a card, so the slot has to be in the plan
+    const plan = await db.getFirstAsync<{ id: number }>(
+      "SELECT id FROM templates WHERE name = 'Beine'",
+    );
+    if (!plan) return;
+    const listed = await db.getFirstAsync<{ n: number }>(
+      'SELECT COUNT(*) as n FROM template_exercises WHERE template_id = ? AND exercise_name = ?',
+      plan.id, split,
+    );
+    if ((listed?.n ?? 0) === 0) {
+      const next = await db.getFirstAsync<{ m: number | null }>(
+        'SELECT MAX(sort_order) as m FROM template_exercises WHERE template_id = ?', plan.id,
+      );
+      await db.runAsync(
+        'INSERT INTO template_exercises (template_id, exercise_name, sort_order) VALUES (?, ?, ?)',
+        plan.id, split, (next?.m ?? -1) + 1,
+      );
+    }
+  });
 }
 
 // ── Exercises ──────────────────────────────────────────────────
