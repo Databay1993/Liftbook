@@ -846,6 +846,30 @@ export async function initDb() {
       );
     }
   });
+
+  // The one-legged deadlift added above already existed under the user's own
+  // name, which no migration could have known — it was typed into the app,
+  // not shipped with it. Theirs carries the logged sets, so the empty entry
+  // folds into it rather than the other way round.
+  await runOnce(db, 'single-leg-deadlift-merge-1', async () => {
+    const own = 'Kreuzheben Einbeinig';
+    const exists = await db.getFirstAsync<{ name: string }>(
+      'SELECT name FROM exercises WHERE name = ?', own,
+    );
+    // On a device without it, the entry added above stays as it is
+    if (!exists) return;
+
+    try { await mergeExercises('Einbeiniges Kreuzheben', own); } catch { /* already gone */ }
+
+    // Deadlift still points at the name that just disappeared
+    await setExerciseAlternative('Deadlift', own);
+    await db.runAsync('UPDATE exercises SET has_sides = 1 WHERE name = ?', own);
+    await db.runAsync(
+      `UPDATE exercises SET muscle_group = 'hamstrings,glutes'
+       WHERE name = ? AND muscle_group IS NULL`,
+      own,
+    );
+  });
 }
 
 // ── Exercises ──────────────────────────────────────────────────
