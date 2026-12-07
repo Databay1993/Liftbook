@@ -870,6 +870,59 @@ export async function initDb() {
       own,
     );
   });
+
+  // Both deadlifts are trained in the same session — two sets of each — so
+  // they are two entries in the plan, not one slot with a switch between
+  // them. The pairing goes: offering to swap an exercise for one already on
+  // the card is no choice at all.
+  await runOnce(db, 'deadlift-both-1', async () => {
+    // Whichever name this ended up under: the user's own on their device, the
+    // shipped one on a fresh install
+    const single = await db.getFirstAsync<{ name: string }>(
+      `SELECT name FROM exercises WHERE name IN ('Kreuzheben Einbeinig', 'Einbeiniges Kreuzheben')
+       ORDER BY name = 'Kreuzheben Einbeinig' DESC LIMIT 1`,
+    );
+    if (!single) return;
+
+    await setExerciseAlternative('Deadlift', null);
+
+    await db.runAsync(
+      "UPDATE exercises SET notes = '2 Sätze' WHERE name = 'Deadlift' AND notes IS NULL",
+    );
+    await db.runAsync(
+      "UPDATE exercises SET notes = '2 Sätze pro Bein' WHERE name = ? AND notes IS NULL",
+      single.name,
+    );
+
+    const plan = await db.getFirstAsync<{ id: number }>(
+      "SELECT id FROM templates WHERE name = 'Calisthenics Beine'",
+    );
+    if (!plan) return;
+
+    const rows = await db.getAllAsync<{ exercise_name: string }>(
+      'SELECT exercise_name FROM template_exercises WHERE template_id = ? ORDER BY sort_order ASC',
+      plan.id,
+    );
+    const order = rows.map(r => r.exercise_name);
+    if (!order.includes(single.name)) {
+      const at = order.indexOf('Deadlift');
+      order.splice(at === -1 ? order.length : at + 1, 0, single.name);
+      await db.runAsync('DELETE FROM template_exercises WHERE template_id = ?', plan.id);
+      for (let i = 0; i < order.length; i++) {
+        await db.runAsync(
+          'INSERT INTO template_exercises (template_id, exercise_name, sort_order) VALUES (?, ?, ?)',
+          plan.id, order[i], i,
+        );
+      }
+    }
+
+    await db.runAsync(
+      "UPDATE templates SET notes = REPLACE(notes, ?, ?) WHERE id = ? AND notes IS NOT NULL",
+      'Kreuzheben: einbeinig oder zweibeinig — Umschalter auf der Karte',
+      `Kreuzheben: 2 Sätze · ${single.name}: 2 Sätze pro Bein`,
+      plan.id,
+    );
+  });
 }
 
 // ── Exercises ──────────────────────────────────────────────────
