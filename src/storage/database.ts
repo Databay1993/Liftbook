@@ -1015,6 +1015,40 @@ export async function initDb() {
       );
     }
   });
+
+  // The plan notes were written as one long line per block, which turns into
+  // a wall of text as soon as it wraps on a phone. Rewritten with a heading
+  // per block and one exercise per line, so a glance finds the next set.
+  await runOnce(db, 'plan-notes-readable-1', async () => {
+    const notes: [string, string][] = [
+      ['Core',
+       '• Copenhagen Plank — 3×20–30 Sek. pro Seite\n• Side Plank — 3×30–45 Sek. pro Seite\n• Dead Bug — 3×10 pro Seite\n• Pallof Press — 3×10 pro Seite\n• Med-Ball-Rotationswurf — 3×6 pro Seite, explosiv'],
+      ['Workout 1',
+       '• 1. Latzug — 3×6–10\n• 2. Bankdrücken — 3×6–8\n• 3. Seitheben — 3×12–15\n• 4. Trizepsdrücken — 3×10–12 · im Wochenwechsel\n• 5. SZ-Curl — 3×8–12\n\nCORE\n• 6. Copenhagen Plank — 3×20–30 Sek. pro Seite\n• 7. Pallof Press — 3×10 pro Seite'],
+      ['Workout 2',
+       '• 1. Med-Ball-Rotationswurf — 3×6 pro Seite, explosiv, 1–3 kg\n• 2. Kabelrudern eng — 3×8–12\n• 3. Dips — 3×6–10\n• 4. Butterfly — 3×10–15\n• 5. Reverse Butterfly — 3×12–15\n• 6. Bizepscurl einarmig — 3×10–12 pro Seite\n\nCORE\n• 7. Side Plank — 3×30–45 Sek. pro Seite\n• 8. Dead Bug — 3×10 pro Seite\n• 9. Copenhagen Plank — 3×20–30 Sek. pro Seite · nur in der Vorbereitung'],
+      ['Calisthenics Oberkörper',
+       'WARM-UP\n• Scapula Pull-up — 2×10\n• Scapula Push-up — 2×10\n• Dead Hang — 2×30 Sek.\n\nSUPERSATZ A — 90 Sek. nach dem Paar\n• Weighted Pull-up — 4×5–6\n• Dips — 4×6–10\n\nSUPERSATZ B — 90 Sek. nach dem Paar\n• Ring Row — 3×8–12\n• Pseudo-Planche Push-up — 3×8–12\n\nEINZELN — 90 Sek.\n• Pike Push-up — 3×6–10\n\nMUSCLE-UP-VORBEREITUNG — 90 Sek.\n• Explosive Pull-up — 4×3–5\n• Straight Bar Dips — 3×6–8\n\nCORE — 60 Sek.\n• Beinheben hängend — 3×8–12\n• Hollow Body Hold — 3×20–40 Sek.\n• Tuck L-Sit — 3×10–20 Sek.\n\nAlle Sätze sauber am oberen Ende der Spanne?\n→ nächste Einheit eine Stufe hoch.'],
+      ['Calisthenics Beine',
+       'WARM-UP\n• Glute Bridge — 2×15\n• Cossack Squat — 2×6 pro Seite\n• Squat Jump — 2×5 locker\n\nPOWER — 2 Min.\n• Broad Jump — 4×3 · maximale Weite\n\nSUPERSATZ A — 2 Min. nach dem Paar\n• Pistol Squat — 4×5–8 pro Bein\n• Nordic Curl — 4×4–6\n\nSUPERSATZ B — 90 Sek. nach dem Paar\n• Bulgarian Split Squat — 3×8–12 pro Bein\n• Single-Leg Hip Thrust — 3×10–15 pro Bein\n\nSUPERSATZ C — 90 Sek. nach dem Paar\n• Shrimp Squat — 3×5–8 pro Bein\n• Copenhagen Plank — 3×20–30 Sek. pro Seite\n\nFINISHER\n• Einbeiniges Wadenheben — 3×12–15 pro Bein\n• Wall Sit — 1× maximal\n\nAlle Sätze sauber am oberen Ende der Spanne?\n→ nächste Einheit eine Stufe hoch.'],
+    ];
+    for (const [name, text] of notes) {
+      await db.runAsync('UPDATE templates SET notes = ? WHERE name = ?', text, name);
+    }
+
+    // The user's own leg day has no note of its own; fill in what they asked
+    // for, but never over something they wrote themselves
+    await db.runAsync(
+      `UPDATE templates SET notes = ? WHERE name = 'Beine' AND notes IS NULL`,
+      [
+        '• Kreuzheben — 2 Sätze',
+        '• Kreuzheben Einbeinig — 2 Sätze pro Bein',
+        '• Bulgarian Split Squat — abwechselnd mit Walking Lunge',
+        '• Adduktorenmaschine',
+        '• Abduktorenmaschine',
+      ].join('\n'),
+    );
+  });
 }
 
 // ── Exercises ──────────────────────────────────────────────────
