@@ -724,7 +724,7 @@ export default function WorkoutScreen({ navigation }: any) {
         {/* The plan's own note — the prescription for the whole session */}
         {!!activeWorkout.note && (
           <View style={styles.planNote}>
-            <Text style={styles.planNoteTxt}>{activeWorkout.note}</Text>
+            <Text style={styles.planNoteTxt} selectable>{activeWorkout.note}</Text>
           </View>
         )}
 
@@ -868,7 +868,7 @@ export default function WorkoutScreen({ navigation }: any) {
                   {/* The note itself, where it is of use: before the first set */}
                   {!folded && !!ex.notes && (
                     <TouchableOpacity style={styles.noteBox} onPress={() => openNotes(ex.name)}>
-                      <Text style={styles.noteTxt}>{ex.notes}</Text>
+                      <Text style={styles.noteTxt} selectable>{ex.notes}</Text>
                     </TouchableOpacity>
                   )}
                 </View>

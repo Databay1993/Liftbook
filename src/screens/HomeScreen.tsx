@@ -157,7 +157,7 @@ export default function HomeScreen({ navigation }: any) {
               <View key={tmpl.id} style={styles.templateCard}>
                 <View style={styles.templateInfo}>
                   <Text style={styles.templateName}>{tmpl.name}</Text>
-                  {!!tmpl.notes && <Text style={styles.templateNotes}>{tmpl.notes}</Text>}
+                  {!!tmpl.notes && <Text style={styles.templateNotes} selectable>{tmpl.notes}</Text>}
                   <Text style={styles.templateExercises}>
                     {tmpl.exercises.slice(0, 3).map(n => exerciseLabel(n, t)).join(' · ')}
                     {tmpl.exercises.length > 3 ? ` +${tmpl.exercises.length - 3}` : ''}

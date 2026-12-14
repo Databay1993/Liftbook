@@ -69,7 +69,7 @@ export default function StatsLegend({ visible, onClose }: Props) {
             <View key={section.key} style={styles.section}>
               <Text style={styles.sectionTitle}>{t(`${section.key}Title` as any)}</Text>
               {section.formula && <Text style={styles.formula}>{section.formula}</Text>}
-              <Text style={styles.body}>{t(`${section.key}Body` as any, values)}</Text>
+              <Text style={styles.body} selectable>{t(`${section.key}Body` as any, values)}</Text>
             </View>
           ))}
 
